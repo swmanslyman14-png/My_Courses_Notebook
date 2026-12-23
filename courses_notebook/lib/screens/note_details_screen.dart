@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/note.dart';
 import '../data/app_data.dart';
@@ -15,13 +16,10 @@ class NoteDetailsScreen extends StatefulWidget {
 }
 
 class _NoteDetailsScreenState extends State<NoteDetailsScreen> {
-  late Note note;
-
-  @override
-  void initState() {
-    super.initState();
-    note = widget.note;
-  }
+  Note get note => context.read<AppData>().notes.firstWhere(
+    (item) => item.id == widget.note.id,
+    orElse: () => widget.note,
+  );
 
   String getNoteType(String type) {
     switch (type) {
@@ -74,17 +72,33 @@ class _NoteDetailsScreenState extends State<NoteDetailsScreen> {
       },
     );
 
-    if (confirm == true) {
-      AppData.removeNote(note.id);
-
-      if (context.mounted) {
-        Navigator.pop(context);
+    if (confirm == true && context.mounted) {
+      final data = context.read<AppData>();
+      try {
+        await data.removeNote(note.id);
+        if (note.attachmentPath != null) {
+          try {
+            await data.removeImage(note.attachmentPath!);
+          } catch (_) {}
+        }
+        if (context.mounted) Navigator.pop(context);
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not delete note.')),
+          );
+        }
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final data = context.watch<AppData>();
+    final note = data.notes.firstWhere(
+      (item) => item.id == widget.note.id,
+      orElse: () => widget.note,
+    );
     return Scaffold(
       backgroundColor: AppColors.background,
 
@@ -99,20 +113,13 @@ class _NoteDetailsScreenState extends State<NoteDetailsScreen> {
             tooltip: 'Edit Note',
             icon: const Icon(Icons.edit_outlined),
             onPressed: () async {
-              final updatedNote = await Navigator.push<Note>(
+              await Navigator.push<Note>(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => AddEditNoteScreen(
-                    courseId: note.courseId,
-                    note: note,
-                  ),
+                  builder: (context) =>
+                      AddEditNoteScreen(courseId: note.courseId, note: note),
                 ),
               );
-              if (updatedNote != null && mounted) {
-                setState(() {
-                  note = updatedNote;
-                });
-              }
             },
           ),
 
@@ -217,17 +224,6 @@ class _NoteDetailsScreenState extends State<NoteDetailsScreen> {
                   '${note.createdAt.day}/${note.createdAt.month}/${note.createdAt.year}',
             ),
 
-            if (note.eventDate != null) ...[
-              const SizedBox(height: 15),
-
-              _buildInfoRow(
-                icon: Icons.event_outlined,
-                title: 'Event Date',
-                value:
-                    '${note.eventDate!.day}/${note.eventDate!.month}/${note.eventDate!.year}',
-              ),
-            ],
-
             const SizedBox(height: 15),
 
             _buildInfoRow(
@@ -239,10 +235,21 @@ class _NoteDetailsScreenState extends State<NoteDetailsScreen> {
             if (note.attachmentPath != null) ...[
               const SizedBox(height: 15),
 
-              _buildInfoRow(
-                icon: Icons.attach_file,
-                title: 'Attachment',
-                value: note.attachmentPath!,
+              FutureBuilder<String>(
+                future: context.read<AppData>().imageUrl(note.attachmentPath!),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const Text('Could not load image.');
+                  }
+                  if (!snapshot.hasData) {
+                    return const CircularProgressIndicator();
+                  }
+                  return Image.network(
+                    snapshot.data!,
+                    height: 200,
+                    fit: BoxFit.contain,
+                  );
+                },
               ),
             ],
           ],

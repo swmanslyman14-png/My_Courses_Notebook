@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/note.dart';
 import '../utils/app_colors.dart';
 
@@ -6,20 +7,14 @@ class NoteCard extends StatelessWidget {
   final Note note;
   final VoidCallback onTap;
 
-  const NoteCard({
-    super.key,
-    required this.note,
-    required this.onTap,
-  });
+  const NoteCard({super.key, required this.note, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return Card(
       elevation: 1,
       color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
@@ -102,26 +97,6 @@ class NoteCard extends StatelessWidget {
                       color: AppColors.textSecondary,
                     ),
                   ),
-
-                  if (note.eventDate != null) ...[
-                    const Spacer(),
-
-                    const Icon(
-                      Icons.event,
-                      size: 14,
-                      color: AppColors.warning,
-                    ),
-
-                    const SizedBox(width: 6),
-
-                    Text(
-                      '${note.eventDate!.day}/${note.eventDate!.month}/${note.eventDate!.year}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.warning,
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ],

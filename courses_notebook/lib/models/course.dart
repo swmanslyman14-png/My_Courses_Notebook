@@ -15,25 +15,20 @@ class Course {
     required this.color,
   });
 
-  factory Course.fromMap(Map<String, dynamic> map) {
-    return Course(
-      id: map['id'],
-      name: map['name'],
-      code: map['code'],
-      instructor: map['instructor'],
-      description: map['description'],
-      color: map['color'],
-    );
-  }
+  factory Course.fromMap(Map<String, dynamic> map) => Course(
+    id: map['id'] as String,
+    name: map['name'] as String,
+    code: map['code'] as String,
+    instructor: map['instructor'] as String? ?? '',
+    description: map['description'] as String? ?? '',
+    color: map['color'] as int? ?? 4283657726,
+  );
 
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'name': name,
-      'code': code,
-      'instructor': instructor,
-      'description': description,
-      'color': color,
-    };
-  }
+  Map<String, dynamic> toMap() => {
+    'name': name,
+    'code': code,
+    'instructor': instructor,
+    'description': description,
+    'color': color,
+  };
 }

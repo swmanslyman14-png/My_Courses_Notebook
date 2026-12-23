@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/course.dart';
 import '../models/note.dart';
@@ -24,7 +25,7 @@ class _CourseNotebookScreenState extends State<CourseNotebookScreen> {
   String selectedType = 'all';
   bool showBookmarkedOnly = false;
 
-  void toggleBookmark(Note note) {
+  Future<void> toggleBookmark(Note note) async {
     final updatedNote = Note(
       id: note.id,
       courseId: note.courseId,
@@ -32,13 +33,18 @@ class _CourseNotebookScreenState extends State<CourseNotebookScreen> {
       content: note.content,
       type: note.type,
       createdAt: note.createdAt,
-      eventDate: note.eventDate,
       isBookmarked: !note.isBookmarked,
       attachmentPath: note.attachmentPath,
     );
 
-    if (AppData.updateNote(updatedNote)) {
-      setState(() {});
+    try {
+      await context.read<AppData>().updateNote(updatedNote);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update bookmark.')),
+        );
+      }
     }
   }
 
@@ -50,7 +56,8 @@ class _CourseNotebookScreenState extends State<CourseNotebookScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final courseNotes = AppData.notes.where((note) {
+    final data = context.watch<AppData>();
+    final courseNotes = data.notes.where((note) {
       return note.courseId == widget.course.id;
     }).toList();
 
@@ -228,9 +235,6 @@ class _CourseNotebookScreenState extends State<CourseNotebookScreen> {
                                             NoteDetailsScreen(note: note),
                                       ),
                                     );
-                                    if (mounted) {
-                                      setState(() {});
-                                    }
                                   },
                                 ),
                               ),
@@ -267,9 +271,6 @@ class _CourseNotebookScreenState extends State<CourseNotebookScreen> {
                   AddEditNoteScreen(courseId: widget.course.id),
             ),
           );
-          if (mounted) {
-            setState(() {});
-          }
         },
         child: const Icon(Icons.add),
       ),

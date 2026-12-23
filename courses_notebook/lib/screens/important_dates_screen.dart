@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../data/app_data.dart';
 import '../models/note.dart';
@@ -17,12 +18,13 @@ class ImportantDatesScreen extends StatefulWidget {
 class _ImportantDatesScreenState extends State<ImportantDatesScreen> {
   @override
   Widget build(BuildContext context) {
-    final importantDates = AppData.notes.where((note) {
-      return note.eventDate != null;
+    final data = context.watch<AppData>();
+    final importantDates = data.notes.where((note) {
+      return note.type == 'important_date';
     }).toList();
 
     importantDates.sort((a, b) {
-      return a.eventDate!.compareTo(b.eventDate!);
+      return a.createdAt.compareTo(b.createdAt);
     });
 
     return Scaffold(
@@ -56,7 +58,7 @@ class _ImportantDatesScreenState extends State<ImportantDatesScreen> {
             const SizedBox(height: 8),
 
             const Text(
-              'Keep track of important dates across all your courses.',
+              'Important date notes, ordered by creation time.',
               style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
             ),
 
@@ -95,9 +97,6 @@ class _ImportantDatesScreenState extends State<ImportantDatesScreen> {
                                           NoteDetailsScreen(note: note),
                                     ),
                                   );
-                                  if (mounted) {
-                                    setState(() {});
-                                  }
                                 },
                               ),
                             ],
@@ -113,7 +112,7 @@ class _ImportantDatesScreenState extends State<ImportantDatesScreen> {
   }
 
   Widget _buildCourseName(Note note) {
-    final matchingCourses = AppData.courses.where(
+    final matchingCourses = context.read<AppData>().courses.where(
       (course) => course.id == note.courseId,
     );
     final courseName = matchingCourses.isEmpty

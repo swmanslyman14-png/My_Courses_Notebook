@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../utils/app_colors.dart';
 
 class EmptyState extends StatelessWidget {
@@ -19,11 +20,7 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 60,
-            color: AppColors.textSecondary,
-          ),
+          Icon(icon, size: 60, color: AppColors.textSecondary),
 
           const SizedBox(height: 16),
 

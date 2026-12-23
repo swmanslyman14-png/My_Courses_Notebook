@@ -1,161 +1,72 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../utils/app_colors.dart';
-import 'login_screen.dart';
+import '../data/app_data.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  void logout(BuildContext context) {
-    showDialog(
+  Future<void> logout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Logout'),
-          content: const Text(
-            'Are you sure you want to logout?',
+      builder: (ctx) => AlertDialog(
+        title: const Text('Logout'),
+        content: const Text('Log out of your account?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
           ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-              },
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const LoginScreen(),
-                  ),
-                  (route) => false,
-                );
-              },
-              child: const Text(
-                'Logout',
-                style: TextStyle(
-                  color: AppColors.error,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
     );
+    if (confirmed != true || !context.mounted) return;
+    final data = context.read<AppData>();
+    try {
+      await Supabase.instance.client.auth.signOut();
+      data.clear();
+      if (context.mounted) {
+        Navigator.of(
+          context,
+          rootNavigator: true,
+        ).popUntil((route) => route.isFirst);
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Logout failed. Please try again.')),
+        );
+      }
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-
-      appBar: AppBar(
-        title: const Text(
-          'Profile',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Profile')),
+    body: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+          const CircleAvatar(radius: 40, child: Icon(Icons.person, size: 40)),
+          ListTile(
+            title: const Text('Email'),
+            subtitle: Text(
+              Supabase.instance.client.auth.currentUser?.email ?? '',
+            ),
           ),
-        ),
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
+          const Spacer(),
+          ElevatedButton.icon(
+            onPressed: () => logout(context),
+            icon: const Icon(Icons.logout),
+            label: const Text('Logout'),
+          ),
+        ],
       ),
-
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-
-        child: Column(
-          children: [
-            const SizedBox(height: 30),
-
-            const CircleAvatar(
-              radius: 55,
-              backgroundColor: AppColors.primary,
-              child: Icon(
-                Icons.person,
-                size: 60,
-                color: Colors.white,
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            const Text(
-              'Student Name',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            const Text(
-              'student@example.com',
-              style: TextStyle(
-                fontSize: 15,
-                color: AppColors.textSecondary,
-              ),
-            ),
-
-            const SizedBox(height: 35),
-
-            const Divider(),
-
-            ListTile(
-              leading: const Icon(
-                Icons.person_outline,
-                color: AppColors.primary,
-              ),
-              title: const Text('Full Name'),
-              subtitle: const Text('Student Name'),
-            ),
-
-            ListTile(
-              leading: const Icon(
-                Icons.email_outlined,
-                color: AppColors.primary,
-              ),
-              title: const Text('Email Address'),
-              subtitle: const Text('student@example.com'),
-            ),
-
-            const Divider(),
-
-            const Spacer(),
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  logout(context);
-                },
-
-                icon: const Icon(Icons.logout),
-
-                label: const Text('Logout'),
-
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.error,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 15,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
