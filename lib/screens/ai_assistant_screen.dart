@@ -1,11 +1,19 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/assistant_data.dart';
+import '../data/app_data.dart';
+import '../models/note.dart';
 import '../utils/app_colors.dart';
+import 'note_details_screen.dart';
 
 class AiAssistantScreen extends StatefulWidget {
-  const AiAssistantScreen({super.key});
+  final String? noteId;
+  final String? courseId;
+  final String? mode;
+  const AiAssistantScreen({super.key, this.noteId, this.courseId, this.mode});
 
   @override
   State<AiAssistantScreen> createState() => _AiAssistantScreenState();
@@ -13,6 +21,26 @@ class AiAssistantScreen extends StatefulWidget {
 
 class _AiAssistantScreenState extends State<AiAssistantScreen> {
   final TextEditingController messageController = TextEditingController();
+  String? courseId;
+
+  @override
+  void initState() {
+    super.initState();
+    courseId = widget.courseId;
+    if (widget.noteId != null && widget.mode != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.read<AssistantData>().sendMessage(
+          widget.mode == 'organize'
+              ? 'Organize this note'
+              : 'Summarize this note',
+          courseId: courseId,
+          noteId: widget.noteId,
+          mode: widget.mode!,
+        );
+      });
+    }
+  }
 
   void sendMessage() {
     final message = messageController.text.trim();
@@ -21,7 +49,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       return;
     }
 
-    context.read<AssistantData>().sendMessage(message);
+    context.read<AssistantData>().sendMessage(message, courseId: courseId);
 
     messageController.clear();
   }
@@ -35,6 +63,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   @override
   Widget build(BuildContext context) {
     final messages = context.watch<AssistantData>().messages;
+    final loading = context.watch<AssistantData>().loading;
+    final courses = context.watch<AppData>().courses;
     return Scaffold(
       backgroundColor: AppColors.background,
 
@@ -50,22 +80,69 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
       body: Column(
         children: [
+          DropdownButton<String>(
+            value: courses.any((c) => c.id == courseId) ? courseId : '',
+            items: [
+              const DropdownMenuItem(value: '', child: Text('All courses')),
+              for (final course in courses)
+                DropdownMenuItem(value: course.id, child: Text(course.name)),
+            ],
+            onChanged: loading
+                ? null
+                : (value) =>
+                      setState(() => courseId = value == '' ? null : value),
+          ),
           Expanded(
             child: messages.isEmpty
-                ? _buildWelcomeMessage()
+                ? _buildWelcomeMessage(
+                    context
+                        .watch<AppData>()
+                        .notes
+                        .where(
+                          (note) =>
+                              courseId == null || note.courseId == courseId,
+                        )
+                        .toList(),
+                  )
                 : ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: messages.length,
                     itemBuilder: (context, index) {
                       final message = messages[index];
 
-                      return _buildMessage(
-                        message['content']!,
-                        message['role'] == 'user',
+                      final sources =
+                          jsonDecode(message['sources'] ?? '[]') as List;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildMessage(
+                            message['content']!,
+                            message['role'] == 'user',
+                          ),
+                          for (final source in sources)
+                            TextButton(
+                              onPressed: () {
+                                final matches = context
+                                    .read<AppData>()
+                                    .notes
+                                    .where((n) => n.id == source['id']);
+                                if (matches.isEmpty) return;
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        NoteDetailsScreen(note: matches.first),
+                                  ),
+                                );
+                              },
+                              child: Text('Source: ${source['title']}'),
+                            ),
+                        ],
                       );
                     },
                   ),
           ),
+          if (loading) const LinearProgressIndicator(),
 
           _buildMessageInput(),
         ],
@@ -73,7 +150,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     );
   }
 
-  Widget _buildWelcomeMessage() {
+  Widget _buildWelcomeMessage(List<Note> notes) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(25),
@@ -109,23 +186,32 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
             const SizedBox(height: 25),
 
-            _buildSuggestion('What did we cover in the last Flutter lecture?'),
-
-            _buildSuggestion('What important dates do I have?'),
-
-            _buildSuggestion('Summarize my notes about StatefulWidget.'),
+            if (notes.isEmpty)
+              const Text('Add a note to a course to get started.')
+            else
+              for (final note in notes.take(3))
+                _buildSuggestion('Summarize: ${note.title}', note: note),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildSuggestion(String text) {
+  Widget _buildSuggestion(String text, {Note? note}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
 
       child: InkWell(
         onTap: () {
+          if (note != null) {
+            context.read<AssistantData>().sendMessage(
+              text,
+              courseId: note.courseId,
+              noteId: note.id,
+              mode: 'summarize',
+            );
+            return;
+          }
           messageController.text = text;
           sendMessage();
         },

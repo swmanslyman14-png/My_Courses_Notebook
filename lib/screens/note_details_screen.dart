@@ -5,6 +5,7 @@ import '../models/note.dart';
 import '../data/app_data.dart';
 import '../utils/app_colors.dart';
 import 'add_edit_note_screen.dart';
+import 'ai_assistant_screen.dart';
 
 class NoteDetailsScreen extends StatefulWidget {
   final Note note;
@@ -109,6 +110,26 @@ class _NoteDetailsScreenState extends State<NoteDetailsScreen> {
         elevation: 0,
 
         actions: [
+          PopupMenuButton<String>(
+            tooltip: 'AI assistance',
+            onSelected: (mode) => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => AiAssistantScreen(
+                  noteId: note.id,
+                  courseId: note.courseId,
+                  mode: mode,
+                ),
+              ),
+            ),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'summarize',
+                child: Text('Summarize with AI'),
+              ),
+              PopupMenuItem(value: 'organize', child: Text('Organize with AI')),
+            ],
+          ),
           IconButton(
             tooltip: 'Edit Note',
             icon: const Icon(Icons.edit_outlined),
